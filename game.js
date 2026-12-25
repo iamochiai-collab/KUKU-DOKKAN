@@ -315,10 +315,10 @@ addEventListener('resize',()=>{resize();road()});
 const G={s:'title',hearts:3,gauge:0,level:1,combo:0,kills:0,ok:0,ng:0,cr:0,maxC:0,missed:{},again:[],q:null,inp:'',qt:0,atk:0,lastQ:'',paused:false};
 /* とくい：正解したことがあって、まちがいが のこっていない */
 const good=k=>{const f=sv.facts[k];return !!f&&f[0]>=1&&!f[1]};
-/* ぼうけん：1のだん→9のだん。sv.map[だん]=★の数。9つ ぜんぶ クリアで むげんが ひらく */
+/* ぼうけん：1のだん→9のだん。sv.map[だん]=★の数。★3つで つぎの だんへ。9つ ぜんぶ ★3つで むげんが ひらく */
 const D9=[1,2,3,4,5,6,7,8,9];
 if(!sv.map){sv.map={};for(const d of D9){if(!D9.every(b=>good(d+'x'+b)))break;sv.map[d]=1}}
-const opened=d=>d==1||!!sv.map[d-1]||!!sv.map[d],cleared=()=>D9.filter(d=>sv.map[d]).length,nextDan=()=>D9.find(d=>!sv.map[d])||0,stars=()=>D9.reduce((a,d)=>a+(sv.map[d]||0),0);
+const opened=d=>d==1||sv.map[d-1]==3||!!sv.map[d],cleared=()=>D9.filter(d=>sv.map[d]==3).length,nextDan=()=>D9.find(d=>sv.map[d]!=3)||0,stars=()=>D9.reduce((a,d)=>a+(sv.map[d]||0),0);
 const GN=()=>G.dan?9:10;
 /* むずかしさ：t=じかん（0は なし） h=ハート lo=さいごまで のこる 数 */
 const LVS=[{n:'やさしい',t:0,h:5,lo:20,c:'#7fd9a0'},{n:'ふつう',t:15,h:4,lo:10,c:'#7cc0ff'},{n:'むずかしい',t:8,h:3,lo:10,c:'#ffb04f'},{n:'おに',t:5,h:2,lo:10,c:'#ff6f7f'}],HI=50;
@@ -338,18 +338,21 @@ function flash(v=.8){if(calm)v*=.3;const f=$('flash');f.style.transition='none';
 const colorTo=v=>{ink.goal=v};
 const panel=on=>{$('panel').classList.toggle('off',!on);$('panel').inert=!on;insets()};
 function start(k=0,inf=false,dan=0){audio();show('map',false);G.endless=inf;G.dan=dan;if(dan)G.weak=null;G.wave=1;G.newInf=false;bgmOn=true;Object.assign(G,{hearts:LV_().h,gauge:0,level:1,combo:0,kills:0,ok:0,ng:0,cr:0,maxC:0,missed:{},again:[],lastQ:''});setLevel(1);buddy.scale.setScalar(.01);begin(k)}
-function begin(k){show('title',false);show('modal',false);show('hud');show2();Q0=[];G.s='enter';G.gauge=0;G.q=null;if(G.dan){G.again=[];G.dm=0;G.deck=[...D9].sort(()=>rnd()-.5)}setStage(k);spawning=true;ink.uR.value=ink.goal=4.6;hero.position.set(0,0,0);act('idle',9);A.ty=0;cm.k='play';cm.snap=k==0;hud();cut(G.dan?`${G.dan}のだん`:G.endless?`むげん ${G.wave}`:`${k+1}. ${ST[k].n}`,G.endless?(G.wave>1&&LIM()?`${ST[k].n}　すこし はやくなるよ！`:`${ST[k].n}　どこまで いけるかな？`):`${GN()}もん せいかいして ボスを よびだそう！`);after(1.5,()=>{cutOff();ask()})}
+function begin(k){show('title',false);show('modal',false);show('hud');show2();Q0=[];G.s='enter';G.gauge=0;G.q=null;if(G.dan){G.again=[];G.redo=G.extra=false;G.dm=0;G.deck=[...D9].sort(()=>rnd()-.5)}setStage(k);spawning=true;ink.uR.value=ink.goal=4.6;hero.position.set(0,0,0);act('idle',9);A.ty=0;cm.k='play';cm.snap=k==0;hud();cut(G.dan?`${G.dan}のだん`:G.endless?`むげん ${G.wave}`:`${k+1}. ${ST[k].n}`,G.endless?(G.wave>1&&LIM()?`${ST[k].n}　すこし はやくなるよ！`:`${ST[k].n}　どこまで いけるかな？`):`${GN()}もん せいかいして ボスを よびだそう！`);after(1.5,()=>{cutOff();ask()})}
 function show2(){for(const i of['skip','next','maru'])show(i,false)}
 function cut(a,b){cutOff();const d=document.createElement('div');d.id='cut';d.innerHTML='<b class="pop"></b><span></span>';d.firstChild.textContent=a;d.lastChild.textContent=b;$('flash').after(d)}
 const cutOff=()=>$('cut')?.remove();
 function pool(){if(G.weak?.length)return G.weak;const L=[];for(const a of sv.dan)for(let b=1;b<=9;b++)L.push([a,b]);return L}
-function pickQ(){if(G.dan){const x=G.again[0];if(x&&(x.w--<=0||!G.deck.length)){G.again.shift();return x.q}return[G.dan,G.deck.length?G.deck.pop():1+floor(rnd(9))]}
+function pickQ(){if(G.dan){G.redo=G.extra=false;for(const x of G.again)x.w--;const x=G.again[0];if(x&&x.w<0){G.again.shift();G.redo=true;return x.q}
+  if(G.deck.length)return[G.dan,G.deck.pop()];
+  /* のこりが まちがえた もんだいだけの ときは、できた九九を はさむ（数には 入れない） */
+  G.extra=true;const no=G.again.map(x=>x.q[1]),L=D9.filter(b=>!no.includes(b)&&G.dan+'x'+b!==G.lastQ);return[G.dan,L[floor(rnd(L.length))]||1]}
  if(G.again.length&&G.again[0].w--<=0){const x=G.again.shift();return x.q}const L=pool(),w=L.map(([a,b])=>{const f=sv.facts[a+'x'+b]||[0,0];return(a+'x'+b)===G.lastQ?0.0001:(good(a+'x'+b)?1:f[0]?2.2:3)+min(3,f[1]*1.2/(1+f[0]*.4))});let t=rnd(w.reduce((a,b)=>a+b));for(let i=0;i<L.length;i++)if((t-=w[i])<=0)return L[i];return L[0]}
 function ask(big){show2();danger=0;G.s='ask';G.qt=0;G.inp='';let q;
- if(big){const c=G.dan||sv.dan[floor(rnd(sv.dan.length))],[a,b]=[[2,2],[2,3],[2,4],[3,3],[3,2],[4,2]][floor(rnd(6))];q={a,b,c,v:a*b*c,big:true}}else{const[a,b]=pickQ();q={a,b,v:a*b};G.lastQ=a+'x'+b}
+ if(big){const c=G.dan||sv.dan[floor(rnd(sv.dan.length))],[a,b]=[[2,2],[2,3],[2,4],[3,3],[3,2],[4,2]][floor(rnd(6))];q={a,b,c,v:a*b*c,big:true}}else{const[a,b]=pickQ();q={a,b,v:a*b,redo:G.dan&&G.redo,extra:G.dan&&G.extra};G.lastQ=a+'x'+b}
  G.q=q;$('ex').textContent=big?`${q.a}×${q.b}×${q.c}=`:`${q.a}×${q.b}=`;$('eq').className='pop'+(big?' long':'');$('ans').textContent='？';$('yomi').className='';
  $('yomi').textContent=big?`${q.a}×${q.b}は ${q.a*q.b}。 ${q.a*q.b}×${q.c}は？`:'';
- $('left').textContent=big?'ひっさつもんだい':`ボスまで あと ${GN()-G.gauge}もん`;show('skip',!!big);show('pw');$('pt').firstChild.textContent='いま こたえると';G.pw=0;gauge();keys();panel(true)}
+ $('left').className=q.redo?'redo':'';$('left').textContent=big?'ひっさつもんだい':q.redo?'さっきの もんだい！':`ボスまで あと ${GN()-G.gauge}もん`;show('skip',!!big);show('pw');$('pt').firstChild.textContent='いま こたえると';G.pw=0;gauge();keys();panel(true)}
 function gauge(){const p=power(G.qt),k=cl(1-G.qt/SPAN()),big=G.q.big||G.q.fin;$('fill').style.transform=`scaleX(${LIM()?k:lerp(.12,1,k)})`;if(p!==G.pw){G.pw=p;const e=$('pn'),h=p>=40?0:p>=25?1:2;e.textContent=big?p*2:p;$('pw').dataset.h=h;e.classList.remove('hop');e.getBoundingClientRect();e.classList.add('hop');$('crowd').innerHTML='<i></i>'.repeat(p/5)+'<i class="x"></i>'.repeat((HI-p)/5)}}
 function keys(){const k=$('keys');k.className='pop'+(sv.mode=='four'?' four':'');
  if(sv.mode=='four'){const{a,b,c,v,big}=G.q,s=new Set([v]),cand=big?[v+c,v-c,a*b+c,v+2*c,v-1,v+1]:[a*(b+1),a*(b-1),(a+1)*b,(a-1)*b,v+1,v-1,v+2,v+10];cand.sort(()=>rnd()-.5);for(const x of cand)if(s.size<4&&x>0)s.add(x);let e=v+3;while(s.size<4)s.add(e++);k.innerHTML=[...s].sort(()=>rnd()-.5).map(x=>`<button class="key" data-k="=${x}">${x}</button>`).join('')}
@@ -361,9 +364,9 @@ const lock=()=>$('keys').classList.add('lock');
 function judge(){const q=G.q;+G.inp===q.v?right():wrong()}
 function right(){const q=G.q,n0=power(G.qt),cr=n0>=40;G.s='hit';lock();fact(true);G.ok++;G.combo++;G.maxC=max(G.maxC,G.combo);if(cr)G.cr++;$('pt').firstChild.textContent='たおした';const m=$('maru');show('maru');m.classList.remove('go');m.getBoundingClientRect();m.classList.add('go');$('yomi').className='ok';$('yomi').textContent=q.big?'ひっさつ はつどう！':YOMI[q.a-1][q.b-1]+'！';S.ok();show('skip',false);
  if(q.big||q.fin)return ult(cr,n0*2);
- G.gauge++;const n=n0;G.kills+=n;attack(n,cr);colorTo(4.6+G.gauge*1.15);
- if(G.level==1&&G.gauge>=5){G.level=2;after(.75,()=>{setLevel(2);popup('レベル2！ なかまが きた！','cr');S.fan();ring8()})}
- hud();$('left').textContent=G.gauge>=GN()?'ボスが くる！':`ボスまで あと ${GN()-G.gauge}もん`;after(G.gauge>=GN()?1.5:G.gauge==5?1.6:.95,()=>G.gauge>=GN()?bossIn():ask())}
+ if(!q.extra)G.gauge++;const n=n0;G.kills+=n;attack(n,cr);colorTo(4.6+G.gauge*1.15);
+ if(G.level==1&&G.gauge==5){G.level=2;after(.75,()=>{setLevel(2);popup('レベル2！ なかまが きた！','cr');S.fan();ring8()})}
+ hud();$('left').textContent=G.gauge>=GN()?'ボスが くる！':`ボスまで あと ${GN()-G.gauge}もん`;after(G.gauge>=GN()?1.5:G.gauge==5&&!q.extra?1.6:.95,()=>G.gauge>=GN()?bossIn():ask())}
 const ring8=()=>{const p=hero.position;for(let i=0;i<26;i++){const a=i/26*PI*2;pt(p.x+cos(a)*.6,.8,p.z+sin(a)*.6,cos(a)*4,rnd(1,3),sin(a)*4,BRIGHT[i%6],rnd(.25,.4),.8,2,2)}shock(p.x,p.z,3.4,'#ffe95c')};
 function attack(n,cr){const p=hero.position,c=ST[stage].sl,t=G.atk++%3;let cx=0,cz=0,m=0;for(const o of mobs)if(o.s==1&&o.t>0){const w=1/(1+hypot(o.x-p.x,o.z-p.z));cx+=o.x*w;cz+=o.z*w;m+=w}cx/=m||1;cz/=m||1;const pw=.8+n/HI*.55;S.slash();
  const hit=(x,z,d)=>after(d,()=>{blast(n,x,z,pw);shake=cr?.95:.6;slow=.18;slowT=cr?.09:.05;S.boom();if(cr){S.crit();flash(.28)}popup((n>=HI?'さいそく！ ':cr?'はやい！ ':'')+n+'たい！',cr?'cr':'')});
@@ -380,13 +383,14 @@ function ult(cr,n){const s=ST[stage];after(.35,()=>{panel(false);cut(s.ult,cr?`�
  after(2.15,()=>{blast(N,hero.position.x,hero.position.z,1.55,true);bs.k='fly';bs.t=0;shake=1.35;slow=.15;slowT=.16;S.boom(1);shock(0,0,16,'#fff');G.kills+=n;hud();popup(n+'たい！','cr');colorTo(120);ink.fast=1});
  after(3.0,()=>{act('win',9);A.ty=.1;cut(s.boss+'を たおした！','せかいに 色が もどった！');S.fan()});
  for(let i=0;i<60;i++)after(2.4+i*.045,()=>pt(rnd(-9,9),rnd(7,10),rnd(-7,6),rnd(-1,1),rnd(-1,0),0,BRIGHT[i%6],rnd(.22,.4),2.6,2,.9));
- after(4.5,()=>{cm.k='hero';cutOff();const d=document.createElement('div');d.id='stamp';d.innerHTML=`<span>${G.dan?`${G.dan}のだん クリア`:G.endless?`むげん ${G.wave}`:`スタンプ ${stage+1}/4`}</span><b class="pop">${s.stamp}</b><span>たいへん よくできました</span>`;$('flash').after(d);S.stamp();shake=.5});
+ after(4.5,()=>{cm.k='hero';cutOff();const d=document.createElement('div');d.id='stamp';d.innerHTML=`<span>${G.dan?`${G.dan}のだん`:G.endless?`むげん ${G.wave}`:`スタンプ ${stage+1}/4`}</span><b class="pop">${s.stamp}</b><span>${G.dan&&G.dm?'よく がんばりました':'たいへん よくできました'}</span>`;$('flash').after(d);S.stamp();shake=.5});
  after(6.5,()=>{$('stamp')?.remove();G.level=2;setLevel(2);G.hearts=min(LV_().h,G.hearts+1);flash(1);G.dan?doneDan():G.endless?(G.wave++,begin((stage+1)%4)):stage<3?begin(stage+1):finish()})}
 const star=(n,c='')=>`<span class="stars ${c}">${[1,2,3].map(i=>`<svg viewBox="0 0 40 38" class="${i<=n?'on':''}" style="--i:${i}" aria-hidden="true"><path d="M20 3l5.2 10.6 11.7 1.7-8.4 8.2 2 11.6L20 29.6 9.500 35.100l2-11.600L3 15.300l11.800-1.700z"/></svg>`).join('')}</span>`;
-function doneDan(){const d=G.dan,s=G.dm==0?3:G.dm<=2?2:1,was=sv.map[d]||0;G.s='end';ink.uR.value=ink.goal=120;cm.k='hero';act('win',99);sv.map[d]=max(was,s);const first=!sv.inf&&cleared()==9;if(first)sv.inf=true;best();save();S.fan();const n=nextDan();
- modal(`<h2 class="pop">${d}のだん クリア！</h2>${star(s,'huge')}<p>${s==3?'まちがい なし！ かんぺき！':`あと すこし！ まちがい なしで ★3つ`}</p>${nums()}${first?'<p class="new pop">九九 ぜんぶ クリア！<br>むげんモードが ひらいた！</p><button class="big pop" data-a="inf">むげんモードで あそぶ</button>':miss()}${n?`<button class="big pop" data-dan="${n}">つぎは ${n}のだん</button>`:''}<div class="two"><button class="sub" data-go="${d}">もういちど</button><button class="sub" data-a="map">ちずへ</button></div>`)}
+function doneDan(){const d=G.dan,s=G.dm==0?3:G.dm<=2?2:1,was=sv.map[d]||0;G.s='end';ink.uR.value=ink.goal=120;cm.k='hero';act('win',99);sv.map[d]=max(was,s);const first=!sv.inf&&cleared()==9;if(first)sv.inf=true;best();save();const n=nextDan(),go=sv.map[d]==3;if(s==3)S.fan();else S.ok();
+ const again=`<button class="big pop" data-go="${d}">もういちど</button>`;
+ modal(`<h2 class="pop">${s==3?`${d}のだん クリア！`:'おしい！ もういちど'}</h2>${star(s,'huge')}<p>${s==3?'まちがい なし！ かんぺき！':`まちがい ${G.dm}こ。${go?'まえに ★3つ とれているよ':'★3つ（まちがい なし）で つぎへ すすめるよ'}`}</p>${s==3?nums():miss()}${first?'<p class="new pop">ぜんぶの だんで ★3つ！<br>むげんモードが ひらいた！</p><button class="big pop" data-a="inf">むげんモードで あそぶ</button>':''}${go?(n?`<button class="big pop" data-dan="${n}">つぎは ${n}のだん</button>`:''):again}<div class="two"><button class="sub" ${go?`data-go="${d}">もういちど`:`data-dan="${d}">九九を 見る`}</button><button class="sub" data-a="map">ちずへ</button></div>`)}
 /* だんの まえに：九九の ひょう */
-function intro(d){G.hide=false;const row=b=>`<li><b class="pop">${d}×${b}=<em>${d*b}</em></b><span>${YOMI[d-1][b-1]}</span></li>`;modal(`<h2 class="pop">${d}のだん</h2>${star(sv.map[d]||0)}<ul id="hyo">${D9.map(row).join('')}</ul><button class="big pop" data-go="${d}">あそぶ</button><div class="two"><button class="sub" data-a="hide">こたえを かくす</button><button class="sub" data-a="close">とじる</button></div>`)}
+function intro(d){G.hide=false;const row=b=>`<li><b class="pop">${d}×${b}=<em>${d*b}</em></b><span>${YOMI[d-1][b-1]}</span></li>`;modal(`<h2 class="pop">${d}のだん</h2>${star(sv.map[d]||0)}<p class="rule">${sv.map[d]==3?'★3つ とれたよ！':'まちがい なしで ★3つ。つぎへ すすめるよ'}</p><ul id="hyo">${D9.map(row).join('')}</ul><button class="big pop" data-go="${d}">あそぶ</button><div class="two"><button class="sub" data-a="hide">こたえを かくす</button><button class="sub" data-a="close">とじる</button></div>`)}
 /* ちず */
 function openMap(){const n=nextDan();show('map');$('mstar').textContent=stars()+'/27';$('mlv').textContent=`むずかしさ：${LV_().n}`;
  $('nodes').innerHTML=D9.map(d=>{const o=opened(d),k=(d-1)%4;return`<button class="node${o?'':' lock'}${d==n?' now':''}" data-dan="${d}" style="--bg:url(./bg${k}.jpg);--o:${d}" aria-label="${d}のだん${o?'':'（まだ ひらいていない）'}"><span class="ball">${o?`<b class="pop">${d}</b>`:LOCK}</span>${o?star(sv.map[d]||0):`<small>${d}のだん</small>`}${d==n?'<i class="me" aria-hidden="true"></i>':''}</button>`}).join('')+`<button class="node inf${sv.inf?'':' lock'}" data-dan="inf" style="--o:10" aria-label="むげんモード"><span class="ball">${sv.inf?INF:LOCK}</span><small>むげん</small></button>`;road()}
@@ -395,7 +399,7 @@ function practice(){modal(`<h2 class="pop">じゆうに れんしゅう</h2><p>�
 function overE(){const l=sv.lv,nw=G.kills>(sv.bestE[l]||0);if(nw)sv.bestE[l]=G.kills;sv.waveE[l]=max(sv.waveE[l]||0,G.wave);save();if(nw)S.fan();modal(`<h2 class="pop">${nw?'しんきろく！':'おつかれさま！'}</h2><p>むげんモード（${LV_().n}）　${G.wave}つめの ステージまで きたよ</p>${nums()}<p>いちばん：${sv.bestE[l]}たい</p>${miss()}<button class="big pop" data-a="inf">もういちど</button><button class="sub" data-a="title">さいしょの がめんへ</button>`)}
 function over(){if(G.dan){G.s='over';panel(false);cm.k='hero';return modal(`<h2 class="pop">おしい！ もうすこし</h2><p>${G.dan}のだん、${G.gauge}もん できたよ。もういちど やってみよう！</p>${miss()}<button class="big pop" data-go="${G.dan}">もういちど</button><div class="two"><button class="sub" data-dan="${G.dan}">九九を 見る</button><button class="sub" data-a="map">ちずへ</button></div>`)}if(G.endless){G.s='over';panel(false);cm.k='hero';return overE()}G.s='over';panel(false);cm.k='hero';modal(`<h2 class="pop">ひとやすみ</h2><p>${G.kills}たい たおしたよ。同じ ステージから つづけられるよ。</p>${miss()}<button class="big pop" data-a="cont">つづきから</button><button class="sub" data-a="title">さいしょの がめんへ</button>`)}
 function finish(){G.s='end';ink.uR.value=ink.goal=120;cm.k='hero';act('win',99);best();const first=G.newInf;sv.clears++;save();S.fan();modal(`<h2 class="pop">ぜんぶの 色が もどった！</h2>${lvTag()}${nums()}${first?'<p class="new pop">むげんモードが ひらいた！</p>':miss()}${sv.inf?'<button class="big pop" data-a="inf">むげんモードで あそぶ</button><button class="sub" data-a="again">さいしょから もういちど</button>':`${prog()}<button class="big pop" data-a="again">もういちど</button>`}<button class="sub" data-a="title">さいしょの がめんへ</button>`)}
-const prog=()=>{const n=cleared();return`<div class="prog"><span>クリアした だん <b class="pop">${n}</b>/9</span><div><i style="width:${n/9*100}%"></i></div><small>${sv.inf?'むげんモードが あそべるよ':`あと ${9-n}つで むげんモードが ひらくよ`}</small></div>`};
+const prog=()=>{const n=cleared();return`<div class="prog"><span>★3つの だん <b class="pop">${n}</b>/9</span><div><i style="width:${n/9*100}%"></i></div><small>${sv.inf?'むげんモードが あそべるよ':`あと ${9-n}つで むげんモードが ひらくよ`}</small></div>`};
 const best=()=>{if(!G.endless&&G.kills>sv.best){sv.best=G.kills;save()}};
 const nums=()=>`<div class="nums"><div><b class="pop">${G.kills}</b>たい</div><div><b class="pop">${floor(G.ok/max(1,G.ok+G.ng)*100)}%</b>せいかい</div><div><b class="pop">${G.maxC}</b>もん れんぞく</div></div>`;
 const miss=()=>{const k=Object.keys(G.missed);return k.length?`<p>もういちど みておこう<br>${k.slice(0,8).map(x=>{const[a,b]=x.split('x');return`${a}×${b}=${a*b}`}).join('　')}</p>`:''};
@@ -408,7 +412,7 @@ function pause(v){G.paused=v;bgmOn=!v;if(v)modal(`<h2 class="pop">やすみち�
 const lvTag=()=>`<p>${G.dan?`${G.dan}のだん　`:G.endless?`むげん ${G.wave}　`:''}むずかしさ：${LV_().n}</p>`;
 const sndLabel=()=>document.querySelectorAll('.snd').forEach(b=>b.textContent=sv.sound?'おと あり':'おと なし');
 const LOCK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2.6"/><rect x="4.5" y="10.5" width="15" height="11" rx="3" fill="currentColor"/></svg>',INF='<svg viewBox="0 0 40 22" aria-hidden="true"><path d="M20 11C15 3 4 1 4 11s11 8 16 0 16-10 16 0-11 8-16 0Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round"/></svg>';
-function opts(){const u=sv.inf,n=cleared(),nx=nextDan(),bE=sv.bestE[sv.lv]||0;$('inf').style.setProperty('--p',n/9*100+'%');$('inf').className=u?'pop open':'pop';$('inf').innerHTML=(u?INF:LOCK)+`<b>むげん</b><span>${u?(bE?`いちばん ${bE}たい`:'どこまでも！'):`クリア ${n}/9`}</span>`;$('go').innerHTML=`あそぶ<small>${nx?`つぎは ${nx}のだん`:`★ ${stars()}/27`}</small>`;$('lv').innerHTML=LVS.map((L,i)=>`<button data-v="${i}" style="--c:${L.c}">${mob2(i,L.c)}<b>${L.n}</b><span>${L.t?L.t+'びょう':'じかん なし'}</span><span class="hh">♥${L.h}</span></button>`).join('');document.querySelectorAll('[data-o]').forEach(s=>[...s.children].forEach(b=>b.setAttribute('aria-pressed',String(sv[s.dataset.o])==b.dataset.v)));if($('dan'))$('dan').innerHTML=[1,2,3,4,5,6,7,8,9].map(n=>`<button data-d="${n}" aria-label="${n}のだん" aria-pressed="${sv.dan.includes(n)}">${n}</button>`).join('')+`<button data-d="all" aria-pressed="${sv.dan.length==9}">全部</button>`;sndLabel()}
+function opts(){const u=sv.inf,n=cleared(),nx=nextDan(),bE=sv.bestE[sv.lv]||0;$('inf').style.setProperty('--p',n/9*100+'%');$('inf').className=u?'pop open':'pop';$('inf').innerHTML=(u?INF:LOCK)+`<b>むげん</b><span>${u?(bE?`いちばん ${bE}たい`:'どこまでも！'):`★3つ ${n}/9`}</span>`;$('go').innerHTML=`あそぶ<small>${nx?`つぎは ${nx}のだん`:`★ ${stars()}/27`}</small>`;$('lv').innerHTML=LVS.map((L,i)=>`<button data-v="${i}" style="--c:${L.c}">${mob2(i,L.c)}<b>${L.n}</b><span>${L.t?L.t+'びょう':'じかん なし'}</span><span class="hh">♥${L.h}</span></button>`).join('');document.querySelectorAll('[data-o]').forEach(s=>[...s.children].forEach(b=>b.setAttribute('aria-pressed',String(sv[s.dataset.o])==b.dataset.v)));if($('dan'))$('dan').innerHTML=[1,2,3,4,5,6,7,8,9].map(n=>`<button data-d="${n}" aria-label="${n}のだん" aria-pressed="${sv.dan.includes(n)}">${n}</button>`).join('')+`<button data-d="all" aria-pressed="${sv.dan.length==9}">全部</button>`;sndLabel()}
 /* そうさ */
 $('keys').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-k]');if(b){e.preventDefault();b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),120);press(b.dataset.k)}});
 $('keys').addEventListener('click',e=>{if(e.detail===0){const b=e.target.closest('[data-k]');b&&press(b.dataset.k)}});
@@ -419,7 +423,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(b.classList.contains('snd')){sv.sound=!sv.sound;save();sndLabel()}
  if(b.id=='go'||a=='map'){if(G.s!='title')title();show('modal',false);openMap()}if(b.id=='back')show('map',false);if(b.id=='prac')practice();if(b.id=='rec')records();
  if(b.dataset.go){const n=+b.dataset.go;start((n-1)%4,false,n)}
- if(b.dataset.dan){const n=b.dataset.dan;if(n=='inf'&&sv.inf)start(0,true);else if(n=='inf'||!opened(+n)){S.ng();b.classList.remove('no');b.getBoundingClientRect();b.classList.add('no');$('mtip').textContent=n=='inf'?'9のだんまで クリアすると ひらくよ':`${n-1}のだんを クリアすると ひらくよ`}else{S.tick();intro(+n)}}
+ if(b.dataset.dan){const n=b.dataset.dan;if(n=='inf'&&sv.inf)start(0,true);else if(n=='inf'||!opened(+n)){S.ng();b.classList.remove('no');b.getBoundingClientRect();b.classList.add('no');$('mtip').textContent=n=='inf'?'ぜんぶの だんで ★3つ とると ひらくよ':`${n-1}のだんで ★3つ とると ひらくよ`}else{S.tick();intro(+n)}}
  if(a=='hide'){G.hide=!G.hide;$('hyo').classList.toggle('hid',G.hide);b.textContent=G.hide?'こたえを 見る':'こたえを かくす'}
 if(b.id=='next')next();if(b.id=='pause'&&G.s!='title'&&G.s!='over'&&G.s!='end')pause(true);
  if(b.id=='skip'&&G.s=='ask'){ask();G.q.fin=true;G.pw=0;gauge();$('left').textContent='ひっさつもんだい'}
